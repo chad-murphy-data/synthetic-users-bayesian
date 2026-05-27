@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bayesian × Synthetic — Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #0a0a0f;
+  font-family: 'Inter', sans-serif;
+  color: #e2e8f0;
+  cursor: default;
+  user-select: none;
+}
+
+#app {
+  display: flex;
+  width: 100%; height: 100%;
+}
+
+/* ─── Left Panel ─── */
+#text-panel {
+  width: 37%;
+  min-width: 320px;
+  height: 100%;
+  background: linear-gradient(160deg, #141420 0%, #0d0d15 50%, #0a0a12 100%);
+  border-right: 1px solid rgba(139, 92, 246, 0.06);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 2;
+}
+
+#slide-content-wrapper {
+  flex: 1;
+  padding: 3vh 3vw 2vh 3.5vw;
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0,164,122,0.15) transparent;
+}
+
+#slide-content-wrapper::-webkit-scrollbar { width: 4px; }
+#slide-content-wrapper::-webkit-scrollbar-track { background: transparent; }
+#slide-content-wrapper::-webkit-scrollbar-thumb { background: rgba(0,164,122,0.15); border-radius: 2px; }
+
+#slide-content {
+  max-width: 480px;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+#slide-content h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.35rem, 2vw, 1.9rem);
+  line-height: 1.22;
+  margin-bottom: 1.5rem;
+  color: #f1f5f9;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.55s cubic-bezier(0.23, 1, 0.32, 1), transform 0.55s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#slide-content h1.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#slide-content ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+#slide-content ul li {
+  font-size: clamp(0.74rem, 0.88vw, 0.88rem);
+  line-height: 1.65;
+  color: #94a3b8;
+  padding-left: 1.2rem;
+  position: relative;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.5s cubic-bezier(0.23, 1, 0.32, 1), transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#slide-content ul li.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#slide-content ul li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(139, 92, 246, 0.55);
+  box-shadow: 0 0 6px rgba(139, 92, 246, 0.3);
+}
+
+/* ─── Slide indicator ─── */
+#slide-indicator {
+  padding: 1.5vh 3.5vw 2.5vh;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+#slide-indicator .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.12);
+  transition: all 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#slide-indicator .dot.active {
+  background: rgba(139, 92, 246, 0.85);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.4);
+  transform: scale(1.35);
+}
+
+#slide-number {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.68rem;
+  color: rgba(255,255,255,0.2);
+  margin-left: 10px;
+  letter-spacing: 0.05em;
+}
+
+/* ─── Canvas Panel ─── */
+#canvas-panel {
+  flex: 1;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+#canvas-panel canvas {
+  display: block;
+  width: 100%; height: 100%;
+}
+
+#nav-hint {
+  position: absolute;
+  bottom: 3.5vh;
+  right: 3vw;
+  font-size: 0.68rem;
+  color: rgba(255,255,255,0.15);
+  font-family: 'Space Grotesk', sans-serif;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+
+#legend {
+  position: absolute;
+  top: 3.5vh;
+  right: 3vw;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgba(255,255,255,0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+#legend.visible { opacity: 1; }
+
+#legend .row { display: flex; align-items: center; gap: 0.55rem; }
+#legend .swatch {
+  width: 9px; height: 9px; border-radius: 50%;
+}
+#legend .swatch.prior   { background: rgba(167,139,250,0.65); box-shadow: 0 0 6px rgba(167,139,250,0.5); }
+#legend .swatch.pilot   { background: rgba(165,243,252,0.95); box-shadow: 0 0 6px rgba(94,234,212,0.6); }
+#legend .swatch.truth   { background: rgba(254,249,195,1);   box-shadow: 0 0 8px rgba(253,224,71,0.7); }
+
+/* ─── Mode toggle (top-right of left panel) ─── */
+#mode-toggle {
+  position: absolute;
+  top: 2.5vh;
+  right: 1.5vw;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 999px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  z-index: 5;
+}
+
+#mode-toggle button {
+  background: transparent;
+  border: 0;
+  color: rgba(255,255,255,0.4);
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+  transition: color 0.25s ease, background 0.25s ease;
+}
+
+#mode-toggle button:hover { color: rgba(255,255,255,0.7); }
+
+#mode-toggle button.active {
+  background: rgba(139, 92, 246, 0.18);
+  color: rgba(216, 201, 255, 0.95);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.15) inset;
+}
+
+/* ─── HUD (technical mode only) ─── */
+#hud {
+  position: absolute;
+  top: 3.5vh;
+  right: 3vw;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  color: rgba(255,255,255,0.65);
+  display: none;
+  flex-direction: column;
+  gap: 0.55rem;
+  pointer-events: none;
+  min-width: 210px;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+#hud.visible { opacity: 1; }
+#hud.show    { display: flex; }
+
+#hud .hud-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+#hud .hud-section:last-child { border-bottom: 0; padding-bottom: 0; }
+
+#hud .hud-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  opacity: 0.3;
+  transition: opacity 0.45s ease;
+}
+
+#hud .hud-row.on { opacity: 1; }
+
+#hud .hud-row.highlight {
+  color: rgba(216, 201, 255, 1);
+  text-shadow: 0 0 8px rgba(139, 92, 246, 0.45);
+}
+
+#hud .hud-label {
+  color: rgba(255,255,255,0.42);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+#hud .hud-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+#hud .hud-value.pass { color: rgba(165, 243, 212, 0.95); }
+#hud .hud-value.fail { color: rgba(252, 165, 165, 0.95); }
+
+#hud .hud-legend { display: flex; flex-direction: column; gap: 0.32rem; }
+#hud .hud-legend .row    { display: flex; align-items: center; gap: 0.5rem; font-size: 0.62rem; color: rgba(255,255,255,0.55); }
+#hud .hud-legend .swatch { width: 9px; height: 9px; border-radius: 50%; }
+#hud .hud-legend .swatch.prior { background: rgba(167,139,250,0.75); box-shadow: 0 0 6px rgba(167,139,250,0.5); }
+#hud .hud-legend .swatch.lik   { background: rgba(94,234,212,0.95); box-shadow: 0 0 6px rgba(94,234,212,0.6); }
+#hud .hud-legend .swatch.post  { background: rgba(254,249,195,1);   box-shadow: 0 0 8px rgba(253,224,71,0.7); }
+
+#illustrative-note {
+  position: absolute;
+  bottom: 3.5vh;
+  left: 3vw;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  color: rgba(255,255,255,0.58);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 999px;
+  padding: 5px 12px;
+  pointer-events: none;
+  display: none;
+}
+
+#illustrative-note::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(254, 240, 138, 0.75);
+  box-shadow: 0 0 6px rgba(254, 240, 138, 0.45);
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+
+#illustrative-note.show { display: block; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="text-panel">
+    <div id="mode-toggle">
+      <button class="active" data-mode="literary">Literary</button>
+      <button data-mode="technical">Technical</button>
+    </div>
+    <div id="slide-content-wrapper">
+      <div id="slide-content"></div>
+    </div>
+    <div id="slide-indicator"></div>
+  </div>
+  <div id="canvas-panel">
+    <canvas id="sim"></canvas>
+    <div id="legend">
+      <div class="row"><div class="swatch prior"></div>synthetic user</div>
+      <div class="row"><div class="swatch pilot"></div>real respondent</div>
+      <div class="row"><div class="swatch truth"></div>true distribution</div>
+    </div>
+    <div id="hud">
+      <div class="hud-section">
+        <div class="hud-row" data-row="tau"><span class="hud-label">Prior weight τ</span><span class="hud-value">—</span></div>
+        <div class="hud-row" data-row="n"><span class="hud-label">Pilot n</span><span class="hud-value">—</span></div>
+      </div>
+      <div class="hud-section">
+        <div class="hud-row" data-row="post"><span class="hud-label">Posterior mean</span><span class="hud-value">—</span></div>
+        <div class="hud-row" data-row="ci"><span class="hud-label">95% CI width</span><span class="hud-value">—</span></div>
+      </div>
+      <div class="hud-section">
+        <div class="hud-row" data-row="conflict"><span class="hud-label">Conflict score</span><span class="hud-value">—</span></div>
+        <div class="hud-row" data-row="decision"><span class="hud-label">Decision</span><span class="hud-value">—</span></div>
+      </div>
+      <div class="hud-section">
+        <div class="hud-legend">
+          <div class="row"><div class="swatch prior"></div>prior (synthetic)</div>
+          <div class="row"><div class="swatch lik"></div>likelihood (pilot)</div>
+          <div class="row"><div class="swatch post"></div>posterior</div>
+        </div>
+      </div>
+    </div>
+    <div id="illustrative-note">illustrative · numbers are not calibrated to a real study</div>
+    <div id="nav-hint">click or press &rarr; to advance · &larr; to go back</div>
+  </div>
+</div>
+
+<script>
+// ───────────────────────────────────────────────
+// PROTOTYPE — placeholder copy, focus is the visual
+// ───────────────────────────────────────────────
+const scenesLiterary = [
+  {
+    title: 'Synthetic users are fast. Can we trust them?',
+    bullets: [
+      'LLM-generated respondents can produce a research result in hours instead of weeks, at a fraction of the cost of recruiting real people.',
+      'The catch: a fast answer is only useful if it tracks what real people would have said.',
+      'This is a way to use synthetic users and a small human pilot together — and to know, every time, when the shortcut is safe.'
+    ],
+    legend: false
+  },
+  {
+    title: 'Somewhere out there, a distribution.',
+    bullets: [
+      'A research question lives inside a population of valid answers — a distribution, not a single number.',
+      'The field on the right is the space of possible responses. Each user occupies a point in it.',
+      'Our job: get a confident picture of how the population fills the space, without surveying everyone.'
+    ],
+    legend: false
+  },
+  {
+    title: 'We start with synthetic users.',
+    bullets: [
+      'Synthetic users give us a fast, cheap first picture of the response distribution.',
+      'Each dim dot is one synthetic respondent, placed at the answer we think a real user would give.',
+      'Low intensity because we don\'t fully trust them yet. They\'re a hypothesis about the shape.'
+    ],
+    legend: true
+  },
+  {
+    title: 'Real users echo the pattern.',
+    bullets: [
+      'A small pilot drops in 100 real respondents, drawn from the same population.',
+      'They land across the same shape — agreement, not contraction.',
+      'As the responses pile up, the whole distribution brightens. Confidence compounds.'
+    ],
+    legend: true
+  },
+  {
+    title: 'The shape is the truth.',
+    bullets: [
+      'When synthetic and real users tell the same story, the shape itself is what we trust.',
+      'No single point — the truth is the distribution, glowing where real users actually live.',
+      'A defensible picture of the population, from a fraction of the real fieldwork.'
+    ],
+    legend: true
+  },
+  {
+    title: 'But sometimes the priors are off.',
+    bullets: [
+      'In a different study, the synthetic users sketch out a starting distribution again — same dim shape.',
+      'No way yet to know whether they\'ve described the right population.',
+      'That\'s what the human pilot is for: a reality check on the shape.'
+    ],
+    legend: true
+  },
+  {
+    title: 'And the humans say otherwise.',
+    bullets: [
+      'The pilot lands somewhere different. The shapes don\'t overlap.',
+      'No agreement, no brightening. The framework refuses to merge them — by design.',
+      'The pilot earned its keep: it caught a case where the shortcut would have misled us.'
+    ],
+    legend: true
+  },
+  {
+    title: 'So we collect the full sample.',
+    bullets: [
+      'Real respondents flood in. The distribution emerges from the data alone, the slow way.',
+      'No worse off than a normal study. And we\'ve learned where synthetic priors need work.',
+      'Either way, we win: a fast answer when priors hold, a safe answer when they don\'t.'
+    ],
+    legend: true
+  }
+];
+
+const scenesTechnical = [
+  {
+    title: 'Synthetic users are cheap to scale. When can we trust them?',
+    bullets: [
+      'LLM-generated respondents are essentially free to produce but uncalibrated — there\'s no guarantee they reflect the population we\'d actually sample.',
+      'We want their information when it\'s right, and a principled way to detect and discard it when it isn\'t.',
+      'The plan: treat them as a Bayesian prior, run a small human pilot for the likelihood, and gate the combination on a conflict diagnostic.'
+    ]
+  },
+  {
+    title: 'We\'re estimating a parameter, not a point.',
+    bullets: [
+      'The research question maps to a population parameter — the mean response on a 1–5 agreement scale.',
+      'What we want is a distribution over that parameter, with honest uncertainty, not a single number.',
+      'The axis on the right is the space the parameter lives in. Numbers throughout this demo are illustrative — focus on the shape of the argument.'
+    ]
+  },
+  {
+    title: 'Synthetic users produce a prior.',
+    bullets: [
+      'Each dim dot is a synthetic respondent. Together they produce a prior over the parameter — our starting belief, before any real data.',
+      'We set τ = 50 — conservative enough that a pilot of ~100 real respondents will outweigh it roughly 2:1 if the two disagree.',
+      'The purple curve traces the prior\'s shape. We don\'t trust it on its own — it\'s a hypothesis to be tested.'
+    ]
+  },
+  {
+    title: 'The pilot produces a likelihood.',
+    bullets: [
+      '100 real respondents drop in. They\'re a separate signal — the likelihood — what 100 real people actually said, independent of anything the synthetic users believed.',
+      'The teal curve traces what those 100 responses imply about the parameter on their own.',
+      'Now the prior and the data each have an opinion. The interesting question is what to do with the disagreement, however small.'
+    ]
+  },
+  {
+    title: 'The posterior is the weighted combination.',
+    bullets: [
+      'The gold curve is the posterior — proportional to prior × likelihood, with τ deciding how much weight each side gets.',
+      'When prior and data agree, the posterior sits between them and is narrower than either: classic Bayesian shrinkage.',
+      'The 95% CI on the posterior is tighter than what the pilot alone could give us. That\'s the efficiency gain.'
+    ]
+  },
+  {
+    title: 'How do we know they actually agree?',
+    bullets: [
+      'A conflict score: the gap between the prior and likelihood means divided by √(SE_prior² + SE_lik²). It\'s a z-statistic on their disagreement.',
+      'A value under ~1.5 means the two signals are statistically compatible. A value above ~2 means they\'re telling different stories.',
+      'This is the gate. If the score is low, we trust the combination. If it spikes, the prior doesn\'t get to weigh in.'
+    ]
+  },
+  {
+    title: 'Stop when the CI is tight enough.',
+    bullets: [
+      'We set a target precision up front — posterior 95% CI within ±0.2 on the 1–5 scale.',
+      'The pilot plus the trusted prior already clears that threshold. No reason to keep collecting.',
+      'We stop at n=100 instead of the full n=500. The synthetic prior earned its keep.'
+    ]
+  },
+  {
+    title: 'A different study, and the prior is off.',
+    bullets: [
+      'New question, new synthetic users. The prior lands somewhere — the pilot will tell us whether to trust it.',
+      'The purple curve looks just as confident as before. Same shape, same τ.',
+      'No way to tell from the prior alone whether the synthetic generator is well-calibrated for this question.'
+    ]
+  },
+  {
+    title: 'The data tells a different story.',
+    bullets: [
+      '100 real respondents land far from the prior. The teal likelihood and the purple prior barely overlap.',
+      'The conflict score crosses the threshold. The framework refuses to combine them — by design.',
+      'No gold curve. No posterior. The prior is rejected before it can mislead the estimate.'
+    ]
+  },
+  {
+    title: 'Fall back to a full sample.',
+    bullets: [
+      'When the conflict gate fires, the prior is dropped by rule — τ goes to 0, no soft fade — and we collect a full sample.',
+      'The posterior is now driven entirely by the data — the same estimate a traditional study would produce.',
+      'We\'re no worse off than if we\'d never tried the synthetic prior, just with a more careful start.'
+    ]
+  },
+  {
+    title: 'Asymmetric upside, bounded downside.',
+    bullets: [
+      'When the prior is well-calibrated: roughly 5× sample efficiency, with a defensible posterior.',
+      'When it isn\'t: same cost as a normal study, plus a calibrated diagnostic of where the synthetic generator misfires.',
+      'Either way, every project sharpens our model of when synthetic users can be trusted.'
+    ]
+  }
+];
+
+// Active deck — swapped by the mode toggle.
+let mode = 'literary';
+function getScenes() { return mode === 'technical' ? scenesTechnical : scenesLiterary; }
+
+// ───────────────────────────────────────────────
+// DOM
+// ───────────────────────────────────────────────
+const slideContent   = document.getElementById('slide-content');
+const slideIndicator = document.getElementById('slide-indicator');
+const legendEl       = document.getElementById('legend');
+const canvas         = document.getElementById('sim');
+const ctx            = canvas.getContext('2d');
+
+let W = 0, H = 0;
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = canvas.clientWidth;
+  H = canvas.clientHeight;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+// ───────────────────────────────────────────────
+// Particle system (positions are normalized [0,1])
+// ───────────────────────────────────────────────
+function gauss() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+const NUM_PRIOR = 220;   // synthetic users
+const NUM_PILOT = 100;   // real (human) users in pilot
+const NUM_FULL  = 240;   // additional respondents in failure-path full sample
+
+// Synthetic-user particles — uniform-ish small dots, like data points
+const cloud = [];
+for (let i = 0; i < NUM_PRIOR; i++) {
+  cloud.push({
+    x: 0.5, y: 0.5,
+    tx: 0.5, ty: 0.5,
+    alpha: 0, talpha: 0,
+    size: 1.7 + Math.random() * 0.4   // 1.7–2.1
+  });
+}
+
+// Real respondents — slightly larger and brighter so they read as "human"
+const pilots = [];
+for (let i = 0; i < NUM_PILOT; i++) {
+  pilots.push({ x: 0.5, y: 0.5, alpha: 0, talpha: 0, born: 0, size: 2.0 });
+}
+
+const fulls = [];
+for (let i = 0; i < NUM_FULL; i++) {
+  fulls.push({ x: 0.5, y: 0.5, alpha: 0, talpha: 0, born: 0, size: 1.8 });
+}
+
+// Truth marker — now a gold normal curve. We carry (mean, sigma) and ease them
+// so the curve smoothly morphs between scenarios when shown.
+const truth = {
+  mean: 3.0, sigma: 0.85,
+  tmean: 3.0, tsigma: 0.85,
+  alpha: 0, talpha: 0
+};
+
+// ───────────────────────────────────────────────
+// Technical-mode curves: prior (purple), likelihood (teal), posterior (gold)
+// Each carries (mean, sigma, alpha) with target counterparts that ease in.
+// ───────────────────────────────────────────────
+const priorCurve = { mean: 3.0, sigma: 0.85, alpha: 0, tmean: 3.0, tsigma: 0.85, talpha: 0 };
+const likCurve   = { mean: 3.0, sigma: 0.85, alpha: 0, tmean: 3.0, tsigma: 0.85, talpha: 0 };
+const postCurve  = { mean: 3.0, sigma: 0.85, alpha: 0, tmean: 3.0, tsigma: 0.85, talpha: 0 };
+
+// ───────────────────────────────────────────────
+// Likert axis layout (normalized [0,1])
+// ───────────────────────────────────────────────
+const LIKERT_X       = { 1: 0.20, 2: 0.35, 3: 0.50, 4: 0.65, 5: 0.80 };
+const BASE_Y         = 0.84;     // X-axis baseline position (y, normalized)
+const BELL_HEIGHT    = 0.62;     // vertical scale of the bell curve
+
+// Map a (continuous) Likert value to canvas X
+function likertToX(v) {
+  return 0.20 + (v - 1) * 0.15;
+}
+
+// ───────────────────────────────────────────────
+// Scenario configuration (continuous bell distributions on a 1–5 scale)
+// ───────────────────────────────────────────────
+// Scenario A — priors confirmed.
+// Synthetics and humans drawn from the SAME Gaussian. Both populations
+// fill the same bell-shaped region of the canvas; humans don't sit on
+// top of synthetics, they intermingle inside the same shape.
+const scenarioA = {
+  mean: 3.0, sigma: 0.85,
+  truthMean: 3.0
+};
+
+// Scenario B — priors disagree with reality.
+// Synthetics live around "agree" (4.1); real users actually live around
+// "disagree" (1.9). The two bells sit on opposite sides of the axis
+// with minimal overlap, making the disagreement geometrically obvious.
+const scenarioB = {
+  synthMean: 4.1, synthSigma: 0.60,
+  humanMean: 1.9, humanSigma: 0.60,
+  fullMean:  1.9, fullSigma:  0.60,
+  truthMean: 1.9
+};
+
+// ───────────────────────────────────────────────
+// Bell-curve sampling — fills the area under the normal density.
+// For each user we sample x ~ N(mean, sigma²), then sample y uniformly
+// in [0, density(x)]. The joint distribution is uniform over the area
+// under the bell, so the dot cloud's silhouette traces the curve.
+// ───────────────────────────────────────────────
+function sampleBell(mean, sigma) {
+  let x = mean + gauss() * sigma;
+  x = Math.max(0.7, Math.min(5.3, x));   // allow slight overflow past 1/5
+  const density = Math.exp(-Math.pow((x - mean) / sigma, 2) / 2);
+  const y = Math.random() * density;
+  return {
+    x: likertToX(x),
+    y: BASE_Y - y * BELL_HEIGHT - 0.012
+  };
+}
+function sampleBells(n, mean, sigma) {
+  return Array.from({length: n}, () => sampleBell(mean, sigma));
+}
+
+// Pre-compute positions. Each population is sampled independently — synth
+// and human in scenarioA share parameters, so their dots fill the same bell.
+const synthPosA = sampleBells(NUM_PRIOR, scenarioA.mean,        scenarioA.sigma);
+const humanPosA = sampleBells(NUM_PILOT, scenarioA.mean,        scenarioA.sigma);
+const synthPosB = sampleBells(NUM_PRIOR, scenarioB.synthMean,   scenarioB.synthSigma);
+const humanPosB = sampleBells(NUM_PILOT, scenarioB.humanMean,   scenarioB.humanSigma);
+const fullPosB  = sampleBells(NUM_FULL,  scenarioB.fullMean,    scenarioB.fullSigma);
+
+// Hidden (start) positions — clustered near the middle of the canvas
+const hiddenPosCloud = cloud.map(() => ({ x: 0.5 + (Math.random() - 0.5) * 0.05, y: 0.5 + (Math.random() - 0.5) * 0.05 }));
+
+// ───────────────────────────────────────────────
+// Generic normal-curve renderer — eases (mean, sigma, alpha) toward
+// targets, then strokes a glowing bell. Used for both the literary
+// "truth" curve and the technical prior/likelihood/posterior curves.
+// ───────────────────────────────────────────────
+function drawCurve(curve, rgb, now, opts = {}) {
+  curve.mean  += (curve.tmean  - curve.mean ) * 0.06;
+  curve.sigma += (curve.tsigma - curve.sigma) * 0.06;
+  curve.alpha += (curve.talpha - curve.alpha) * 0.04;
+  if (curve.alpha < 0.01) return;
+
+  const a = curve.alpha;
+  const pulse = opts.pulse !== false ? 1 + Math.sin(now * 0.0025) * 0.06 : 1;
+
+  const NUM_PTS = 120;
+  const xMin = 0.7, xMax = 5.3;
+  const baseline = (BASE_Y - 0.012) * H;
+  const pts = [];
+  for (let i = 0; i <= NUM_PTS; i++) {
+    const xLikert = xMin + (xMax - xMin) * (i / NUM_PTS);
+    const density = Math.exp(-Math.pow((xLikert - curve.mean) / curve.sigma, 2) / 2);
+    pts.push({
+      x: likertToX(xLikert) * W,
+      y: (BASE_Y - density * BELL_HEIGHT - 0.012) * H
+    });
+  }
+
+  ctx.save();
+
+  // soft fill under the curve
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, baseline);
+  for (const p of pts) ctx.lineTo(p.x, p.y);
+  ctx.lineTo(pts[pts.length - 1].x, baseline);
+  ctx.closePath();
+  const peakY = (BASE_Y - BELL_HEIGHT - 0.012) * H;
+  const fillGrad = ctx.createLinearGradient(0, peakY, 0, baseline);
+  fillGrad.addColorStop(0, `rgba(${rgb}, ${(opts.fillAlpha ?? 0.10) * a})`);
+  fillGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.fillStyle = fillGrad;
+  ctx.fill();
+
+  // stroke
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (const p of pts) ctx.lineTo(p.x, p.y);
+  ctx.strokeStyle = `rgba(${rgb}, ${(opts.strokeAlpha ?? 0.85) * a})`;
+  ctx.lineWidth   = (opts.lineWidth   ?? 2.0) * pulse;
+  ctx.lineJoin    = 'round';
+  ctx.lineCap     = 'round';
+  ctx.shadowColor = `rgba(${rgb}, ${(opts.shadowAlpha ?? 0.6) * a})`;
+  ctx.shadowBlur  = (opts.shadowBlur  ?? 14) * pulse;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// ───────────────────────────────────────────────
+// Scene transitions
+// ───────────────────────────────────────────────
+let sceneIndex = 0;
+
+function setCloud(positions, alpha) {
+  for (let i = 0; i < NUM_PRIOR; i++) {
+    cloud[i].tx = positions[i].x;
+    cloud[i].ty = positions[i].y;
+    cloud[i].talpha = alpha;
+  }
+}
+
+function setPilots(positions, alphaFn, t0) {
+  for (let i = 0; i < NUM_PILOT; i++) {
+    pilots[i].x = positions[i].x;
+    pilots[i].y = positions[i].y;
+    pilots[i].talpha = alphaFn(i);
+    if (pilots[i].born === 0) pilots[i].born = t0 + i * 25; // stagger entry
+  }
+}
+
+function hidePilots() {
+  for (const p of pilots) { p.talpha = 0; p.born = 0; }
+}
+
+function setFulls(alphaFn, t0) {
+  for (let i = 0; i < NUM_FULL; i++) {
+    fulls[i].x = fullPosB[i].x;
+    fulls[i].y = fullPosB[i].y;
+    fulls[i].talpha = alphaFn(i);
+    if (fulls[i].born === 0) fulls[i].born = t0 + i * 12;
+  }
+}
+
+function hideFulls() {
+  for (const f of fulls) { f.talpha = 0; f.born = 0; }
+}
+
+function applyLiteraryScene(idx) {
+  const t0 = performance.now();
+
+  // Literary mode never uses the technical curves.
+  priorCurve.talpha = 0;
+  likCurve.talpha   = 0;
+  postCurve.talpha  = 0;
+
+  switch (idx) {
+    case 0: // intro — empty axis, same visual as the next scene
+    case 1: // empty axis only
+      setCloud(hiddenPosCloud, 0);
+      hidePilots();
+      hideFulls();
+      truth.tmean  = scenarioA.mean;
+      truth.tsigma = scenarioA.sigma;
+      truth.talpha = 0;
+      break;
+
+    case 2: // synthetic users only — medium-low intensity
+      setCloud(synthPosA, 0.40);
+      hidePilots();
+      hideFulls();
+      truth.tmean  = scenarioA.mean;
+      truth.tsigma = scenarioA.sigma;
+      truth.talpha = 0;
+      break;
+
+    case 3: // humans stack on top in the same columns; synth brightens
+      setCloud(synthPosA, 1.0);
+      setPilots(humanPosA, () => 1, t0);
+      hideFulls();
+      truth.talpha = 0;
+      break;
+
+    case 4: // truth glow appears over the confirmed distribution
+      setCloud(synthPosA, 1.0);
+      setPilots(humanPosA, () => 1, t0);
+      hideFulls();
+      truth.tmean  = scenarioA.mean;
+      truth.tsigma = scenarioA.sigma;
+      truth.talpha = 1;
+      break;
+
+    case 5: // failure setup: new synthetics in different columns, dim
+      setCloud(synthPosB, 0.40);
+      hidePilots();
+      hideFulls();
+      truth.tmean  = scenarioB.humanMean;
+      truth.tsigma = scenarioB.humanSigma;
+      truth.talpha = 0;
+      break;
+
+    case 6: // humans land in different columns; no overlap, no brightening
+      setCloud(synthPosB, 0.40);
+      for (const p of pilots) { p.born = 0; }
+      setPilots(humanPosB, () => 1, t0);
+      hideFulls();
+      truth.talpha = 0;
+      break;
+
+    case 7: // collect full sample, truth glow over the human columns
+      setCloud(synthPosB, 0.20);
+      setPilots(humanPosB, () => 0.7, t0);
+      for (const f of fulls) { f.born = 0; }
+      setFulls(() => 1, t0);
+      truth.tmean  = scenarioB.humanMean;
+      truth.tsigma = scenarioB.humanSigma;
+      truth.talpha = 1;
+      break;
+  }
+}
+
+// ───────────────────────────────────────────────
+// Technical-mode scenes — three curves + HUD overlays.
+// Curve sigmas are slightly compressed for the posterior so shrinkage
+// reads visually; the HUD reports the actual 95% CI numbers.
+// All numbers are illustrative — they're tuned for narrative clarity,
+// not derived from a calibrated study.
+// ───────────────────────────────────────────────
+function applyTechnicalScene(idx) {
+  const t0 = performance.now();
+
+  // Technical mode never uses the literary "truth" curve.
+  truth.talpha = 0;
+
+  switch (idx) {
+    case 0: // Intro — empty axis, HUD hidden (no data in play yet)
+      setCloud(hiddenPosCloud, 0);
+      hidePilots();
+      hideFulls();
+      priorCurve.talpha = 0;
+      likCurve.talpha   = 0;
+      postCurve.talpha  = 0;
+      setHud({ visible: false });
+      break;
+
+    case 1: // The estimand — empty axis, HUD scaffold appears
+      setCloud(hiddenPosCloud, 0);
+      hidePilots();
+      hideFulls();
+      priorCurve.talpha = 0;
+      likCurve.talpha   = 0;
+      postCurve.talpha  = 0;
+      setHud({ visible: true });
+      break;
+
+    case 2: // Synthetics produce a prior — purple curve only
+      setCloud(synthPosA, 0.50);
+      hidePilots();
+      hideFulls();
+      priorCurve.tmean = scenarioA.mean;
+      priorCurve.tsigma = scenarioA.sigma;
+      priorCurve.talpha = 1;
+      likCurve.talpha  = 0;
+      postCurve.talpha = 0;
+      setHud({ visible: true, tau: '50', highlight: ['tau'] });
+      break;
+
+    case 3: // Pilot produces a likelihood — teal curve joins
+      setCloud(synthPosA, 0.55);
+      setPilots(humanPosA, () => 1, t0);
+      hideFulls();
+      priorCurve.tmean = scenarioA.mean;
+      priorCurve.tsigma = scenarioA.sigma;
+      priorCurve.talpha = 1;
+      likCurve.tmean = scenarioA.mean;
+      likCurve.tsigma = scenarioA.sigma;
+      likCurve.talpha = 1;
+      postCurve.talpha = 0;
+      setHud({ visible: true, tau: '50', n: '100', highlight: ['n'] });
+      break;
+
+    case 4: // Posterior appears — gold curve, narrower
+      setCloud(synthPosA, 0.55);
+      setPilots(humanPosA, () => 1, t0);
+      hideFulls();
+      priorCurve.tmean = scenarioA.mean;
+      priorCurve.tsigma = scenarioA.sigma;
+      priorCurve.talpha = 1;
+      likCurve.tmean = scenarioA.mean;
+      likCurve.tsigma = scenarioA.sigma;
+      likCurve.talpha = 1;
+      postCurve.tmean = scenarioA.mean;
+      postCurve.tsigma = 0.55;  // visibly narrower than 0.85
+      postCurve.talpha = 1;
+      setHud({
+        visible: true,
+        tau: '50', n: '100',
+        post: '3.00', ci: '±0.14',
+        highlight: ['post', 'ci']
+      });
+      break;
+
+    case 5: // Diagnostic — conflict score, gate passes
+      setCloud(synthPosA, 0.55);
+      setPilots(humanPosA, () => 1, t0);
+      hideFulls();
+      priorCurve.tmean = scenarioA.mean;
+      priorCurve.tsigma = scenarioA.sigma;
+      priorCurve.talpha = 1;
+      likCurve.tmean = scenarioA.mean;
+      likCurve.tsigma = scenarioA.sigma;
+      likCurve.talpha = 1;
+      postCurve.tmean = scenarioA.mean;
+      postCurve.tsigma = 0.55;
+      postCurve.talpha = 1;
+      setHud({
+        visible: true,
+        tau: '50', n: '100',
+        post: '3.00', ci: '±0.14',
+        conflict: '0.2', decision: 'combine ✓', decisionClass: 'pass',
+        highlight: ['conflict', 'decision']
+      });
+      break;
+
+    case 6: // Stopping rule — CI clears target, we stop early
+      setCloud(synthPosA, 0.55);
+      setPilots(humanPosA, () => 1, t0);
+      hideFulls();
+      priorCurve.tmean = scenarioA.mean;
+      priorCurve.tsigma = scenarioA.sigma;
+      priorCurve.talpha = 1;
+      likCurve.tmean = scenarioA.mean;
+      likCurve.tsigma = scenarioA.sigma;
+      likCurve.talpha = 1;
+      postCurve.tmean = scenarioA.mean;
+      postCurve.tsigma = 0.55;
+      postCurve.talpha = 1;
+      setHud({
+        visible: true,
+        tau: '50', n: '100 / 500',
+        post: '3.00', ci: '±0.14',
+        conflict: '0.2', decision: 'stop ✓', decisionClass: 'pass',
+        highlight: ['ci', 'decision']
+      });
+      break;
+
+    case 7: // Failure setup — new synthetics produce an off prior
+      setCloud(synthPosB, 0.50);
+      hidePilots();
+      hideFulls();
+      priorCurve.tmean = scenarioB.synthMean;
+      priorCurve.tsigma = scenarioB.synthSigma;
+      priorCurve.talpha = 1;
+      likCurve.talpha  = 0;
+      postCurve.talpha = 0;
+      setHud({ visible: true, tau: '50', highlight: ['tau'] });
+      break;
+
+    case 8: // Data disagrees — likelihood lands elsewhere, no posterior
+      setCloud(synthPosB, 0.50);
+      for (const p of pilots) { p.born = 0; }
+      setPilots(humanPosB, () => 1, t0);
+      hideFulls();
+      priorCurve.tmean = scenarioB.synthMean;
+      priorCurve.tsigma = scenarioB.synthSigma;
+      priorCurve.talpha = 1;
+      likCurve.tmean = scenarioB.humanMean;
+      likCurve.tsigma = scenarioB.humanSigma;
+      likCurve.talpha = 1;
+      postCurve.talpha = 0;  // rejected
+      setHud({
+        visible: true,
+        tau: '50', n: '100',
+        conflict: '2.6', decision: 'reject ✗', decisionClass: 'fail',
+        highlight: ['conflict', 'decision']
+      });
+      break;
+
+    case 9: // Full sample fallback — τ → 0, posterior from data alone
+      setCloud(synthPosB, 0.12);          // prior demoted, faint
+      setPilots(humanPosB, () => 0.5, t0);
+      for (const f of fulls) { f.born = 0; }
+      setFulls(() => 1, t0);
+      priorCurve.talpha = 0;
+      likCurve.talpha  = 0;                // posterior == data, hide lik
+      postCurve.tmean = scenarioB.humanMean;
+      postCurve.tsigma = 0.50;             // narrower with n=500
+      postCurve.talpha = 1;
+      setHud({
+        visible: true,
+        tau: '0 (collapsed)', n: '500',
+        post: '1.90', ci: '±0.05',
+        decision: 'data only',
+        highlight: ['tau', 'n', 'post']
+      });
+      break;
+
+    case 10: // Asymmetric payoff — recap
+      setCloud(synthPosB, 0.10);
+      setPilots(humanPosB, () => 0.4, t0);
+      for (const f of fulls) { f.born = 0; }
+      setFulls(() => 0.7, t0);
+      priorCurve.talpha = 0;
+      likCurve.talpha  = 0;
+      postCurve.tmean = scenarioB.humanMean;
+      postCurve.tsigma = 0.50;
+      postCurve.talpha = 1;
+      setHud({
+        visible: true,
+        tau: '0', n: '500',
+        post: '1.90', ci: '±0.05'
+      });
+      break;
+  }
+}
+
+function applyScene(idx) {
+  if (mode === 'technical') applyTechnicalScene(idx);
+  else                      applyLiteraryScene(idx);
+}
+
+// ───────────────────────────────────────────────
+// HUD (technical mode only)
+// ───────────────────────────────────────────────
+const hudEl = document.getElementById('hud');
+const illustrativeNoteEl = document.getElementById('illustrative-note');
+
+function setHud(config) {
+  if (!config || !config.visible) {
+    hudEl.classList.remove('visible');
+    return;
+  }
+  hudEl.classList.add('visible');
+
+  // Reset all rows.
+  hudEl.querySelectorAll('.hud-row').forEach(r => {
+    r.classList.remove('on', 'highlight');
+    const v = r.querySelector('.hud-value');
+    v.classList.remove('pass', 'fail');
+  });
+
+  const set = (rowName, value, opts = {}) => {
+    const row = hudEl.querySelector(`[data-row="${rowName}"]`);
+    if (!row) return;
+    const val = row.querySelector('.hud-value');
+    if (value === undefined || value === null) {
+      val.textContent = '—';
+      return;
+    }
+    val.textContent = value;
+    row.classList.add('on');
+    if (opts.cls) val.classList.add(opts.cls);
+  };
+
+  set('tau',      config.tau);
+  set('n',        config.n);
+  set('post',     config.post);
+  set('ci',       config.ci);
+  set('conflict', config.conflict);
+  set('decision', config.decision, { cls: config.decisionClass });
+
+  (config.highlight || []).forEach(name => {
+    const row = hudEl.querySelector(`[data-row="${name}"]`);
+    if (row) row.classList.add('highlight');
+  });
+}
+
+// ───────────────────────────────────────────────
+// Render loop
+// ───────────────────────────────────────────────
+function render(now) {
+  ctx.clearRect(0, 0, W, H);
+
+  // ── Likert axis scaffolding ──
+  ctx.save();
+  const yBase = BASE_Y * H;
+  const xLeft  = LIKERT_X[1] * W - 40;
+  const xRight = LIKERT_X[5] * W + 40;
+
+  // baseline
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(xLeft, yBase);
+  ctx.lineTo(xRight, yBase);
+  ctx.stroke();
+
+  // tick marks + numeric labels (1–5)
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+  ctx.fillStyle   = 'rgba(226, 232, 240, 0.55)';
+  ctx.font = '11px "Space Grotesk", sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 1; i <= 5; i++) {
+    const x = LIKERT_X[i] * W;
+    ctx.beginPath();
+    ctx.moveTo(x, yBase);
+    ctx.lineTo(x, yBase + 6);
+    ctx.stroke();
+    ctx.fillText(String(i), x, yBase + 22);
+  }
+
+  // anchor labels under the extremes
+  ctx.font = '9px "Inter", sans-serif';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.fillText('strongly disagree', LIKERT_X[1] * W, yBase + 40);
+  ctx.fillText('strongly agree',    LIKERT_X[5] * W, yBase + 40);
+  ctx.restore();
+
+  // ── Synthetic dots — flat purple data markers with a small glow.
+  // Reduced halo radius/alpha so dots read as data points, not stars.
+  for (const p of cloud) {
+    p.x += (p.tx - p.x) * 0.06;
+    p.y += (p.ty - p.y) * 0.06;
+    p.alpha += (p.talpha - p.alpha) * 0.04;
+
+    if (p.alpha < 0.005) continue;
+    const px = p.x * W;
+    const py = p.y * H;
+    const r = p.size;
+    const a = p.alpha;
+
+    // subtle glow only
+    ctx.beginPath();
+    const grad = ctx.createRadialGradient(px, py, 0, px, py, r * 2.6);
+    grad.addColorStop(0, `rgba(167, 139, 250, ${0.32 * a})`);
+    grad.addColorStop(1, `rgba(167, 139, 250, 0)`);
+    ctx.fillStyle = grad;
+    ctx.arc(px, py, r * 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // solid core — multiplier raised so alpha=1.0 lands near full brightness
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(216, 201, 255, ${0.95 * a})`;
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ── Full sample dots (more real respondents, same teal as pilot)
+  for (const f of fulls) {
+    if (f.born > 0 && now < f.born) continue;
+    f.alpha += (f.talpha - f.alpha) * 0.08;
+    if (f.alpha < 0.005) continue;
+    const px = f.x * W;
+    const py = f.y * H;
+    const a = f.alpha;
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(94, 234, 212, ${0.55 * a})`;
+    ctx.arc(px, py, f.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ── Human respondents — distinct teal data points stacked on top.
+  for (const p of pilots) {
+    if (p.born > 0 && now < p.born) continue;
+    p.alpha += (p.talpha - p.alpha) * 0.08;
+    if (p.alpha < 0.005) continue;
+    const px = p.x * W;
+    const py = p.y * H;
+    const a = p.alpha;
+
+    // subtle glow only
+    ctx.beginPath();
+    const grad = ctx.createRadialGradient(px, py, 0, px, py, p.size * 2.2);
+    grad.addColorStop(0, `rgba(94, 234, 212, ${0.30 * a})`);
+    grad.addColorStop(1, `rgba(94, 234, 212, 0)`);
+    ctx.fillStyle = grad;
+    ctx.arc(px, py, p.size * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // solid teal core
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(165, 243, 252, ${0.95 * a})`;
+    ctx.arc(px, py, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ── Curves: literary "truth" (gold) + technical prior/likelihood/posterior.
+  // Each is alpha-gated by its scene config; in literary mode the technical
+  // curves stay at alpha 0, and vice versa.
+  drawCurve(truth,       '253, 224, 71', now);
+  drawCurve(priorCurve,  '167, 139, 250', now, { pulse: false, lineWidth: 1.6, fillAlpha: 0.05, strokeAlpha: 0.75, shadowAlpha: 0.35, shadowBlur: 8 });
+  drawCurve(likCurve,    '94, 234, 212',  now, { pulse: false, lineWidth: 1.6, fillAlpha: 0.05, strokeAlpha: 0.85, shadowAlpha: 0.35, shadowBlur: 8 });
+  drawCurve(postCurve,   '253, 224, 71',  now);
+
+  requestAnimationFrame(render);
+}
+
+// ───────────────────────────────────────────────
+// Slide rendering
+// ───────────────────────────────────────────────
+function renderSlide(idx) {
+  const deck  = getScenes();
+  const scene = deck[idx];
+  slideContent.innerHTML = `
+    <h1>${scene.title}</h1>
+    <ul>
+      ${scene.bullets.map(b => `<li>${b}</li>`).join('')}
+    </ul>
+  `;
+  const h1 = slideContent.querySelector('h1');
+  const lis = slideContent.querySelectorAll('li');
+  setTimeout(() => h1.classList.add('visible'), 50);
+  lis.forEach((li, i) => setTimeout(() => li.classList.add('visible'), 220 + i * 160));
+
+  slideIndicator.innerHTML =
+    deck.map((_, i) => `<div class="dot ${i === idx ? 'active' : ''}"></div>`).join('') +
+    `<div id="slide-number">${String(idx + 1).padStart(2,'0')} / ${String(deck.length).padStart(2,'0')}</div>`;
+
+  // Literary mode uses the canvas legend; technical mode uses the HUD instead.
+  if (mode === 'literary') {
+    legendEl.classList.toggle('visible', !!scene.legend);
+  } else {
+    legendEl.classList.remove('visible');
+  }
+}
+
+function goTo(idx) {
+  const deck = getScenes();
+  if (idx < 0 || idx >= deck.length) return;
+  sceneIndex = idx;
+  renderSlide(idx);
+  applyScene(idx);
+}
+
+// ───────────────────────────────────────────────
+// Mode toggle
+// ───────────────────────────────────────────────
+const toggleEl = document.getElementById('mode-toggle');
+toggleEl.querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const newMode = btn.dataset.mode;
+    if (newMode === mode) return;
+    mode = newMode;
+
+    // Update toggle UI.
+    toggleEl.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+
+    // Show/hide HUD + illustrative note based on mode.
+    if (mode === 'technical') {
+      hudEl.classList.add('show');
+      illustrativeNoteEl.classList.add('show');
+    } else {
+      hudEl.classList.remove('show', 'visible');
+      illustrativeNoteEl.classList.remove('show');
+    }
+
+    // Reset to scene 0 of the new deck — scene counts differ between modes.
+    goTo(0);
+  });
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') goTo(sceneIndex + 1);
+  if (e.key === 'ArrowLeft') goTo(sceneIndex - 1);
+});
+canvas.addEventListener('click', () => goTo(sceneIndex + 1));
+
+// init
+resize();
+goTo(0);
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
